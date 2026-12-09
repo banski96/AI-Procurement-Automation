@@ -1,0 +1,150 @@
+
+from decimal import Decimal
+
+import pytest
+
+from app.schemas import QuotationItem, SupplierQuotation
+from app.comparison import compare_quotations
+
+
+@pytest.fixture
+def supplier_quotations():
+    """Create fresh supplier quotations for each test."""
+
+    supplier_a = SupplierQuotation(
+        supplier_name="Al Noor Office & IT Solutions LLC",
+        currency="AED",
+        items=[
+            QuotationItem(
+                product_name="27-Inch IPS Monitor",
+                quantity=12,
+                unit_price=Decimal("1250"),
+                total_price=Decimal("15000"),
+            ),
+            QuotationItem(
+                product_name="Dual-Arm Articulated Desk Mount",
+                quantity=12,
+                unit_price=Decimal("310"),
+                total_price=Decimal("3720"),
+            ),
+            QuotationItem(
+                product_name="Thunderbolt 4 Workstation Dock",
+                quantity=8,
+                unit_price=Decimal("790"),
+                total_price=Decimal("6320"),
+            ),
+            QuotationItem(
+                product_name="Braided USB-C 100W Cable",
+                quantity=4,
+                unit_price=Decimal("130"),
+                total_price=Decimal("520"),
+            ),
+        ],
+        subtotal=Decimal("25560"),
+        delivery_charges=Decimal("440"),
+        vat_amount=Decimal("1300"),
+        total_amount=Decimal("27300"),
+        delivery_days=5,
+        payment_terms="30 days PDC or bank transfer",
+    )
+
+    supplier_b = SupplierQuotation(
+        supplier_name="Gulf Tech Supplies LLC (Synthetic)",
+        currency="AED",
+        items=[
+            QuotationItem(
+                product_name="27-Inch IPS Monitor",
+                quantity=12,
+                unit_price=Decimal("1200"),
+                total_price=Decimal("14400"),
+            ),
+            QuotationItem(
+                product_name="Dual-Arm Articulated Desk Mount",
+                quantity=12,
+                unit_price=Decimal("300"),
+                total_price=Decimal("3600"),
+            ),
+            QuotationItem(
+                product_name="Thunderbolt 4 Workstation Dock",
+                quantity=8,
+                unit_price=Decimal("800"),
+                total_price=Decimal("6400"),
+            ),
+            QuotationItem(
+                product_name="Braided USB-C 100W Cable",
+                quantity=4,
+                unit_price=Decimal("100"),
+                total_price=Decimal("400"),
+            ),
+        ],
+        subtotal=Decimal("24800"),
+        delivery_charges=Decimal("300"),
+        vat_amount=Decimal("1255"),
+        total_amount=Decimal("26355"),
+        delivery_days=7,
+        payment_terms="50% advance, 50% upon delivery",
+    )
+
+    return supplier_a, supplier_b
+
+
+def test_compare_quotations(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    assert len(result) == 2
+    assert result.iloc[0]["supplier"] == supplier_b.supplier_name
+    assert result.iloc[0]["total_amount"] == Decimal("26355")
+    assert result.iloc[0]["is_lowest"] == True
+
+    assert result.iloc[1]["supplier"] == supplier_a.supplier_name
+    assert result.iloc[1]["difference_from_lowest"] == Decimal("945")
+
+
+def test_different_currencies(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+    supplier_b.currency = "USD"
+
+    with pytest.raises(ValueError, match="different currencies"):
+        compare_quotations([supplier_a, supplier_b])
+
+
+def test_different_quantities(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    supplier_b.items[0].quantity = 10
+    supplier_b.items[0].total_price = Decimal("12000")
+
+    # Keep the quotation's financial figures consistent.
+    supplier_b.subtotal = Decimal("22400")
+    supplier_b.total_amount = Decimal("23955")
+
+    with pytest.raises(ValueError, match="different products or quantities"):
+        compare_quotations([supplier_a, supplier_b])
+
+def test_missing_total_amount(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+    supplier_b.total_amount = None
+
+    with pytest.raises(ValueError, match="no total amount"):
+        compare_quotations([supplier_a, supplier_b])
+
+
+def test_product_name_normalization(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    supplier_b.items[0].product_name = "  27-inch ips monitor  "
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    assert len(result) == 2
+
+def test_invalid_quotation_is_rejected(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Introduce an incorrect line total.
+    supplier_b.items[0].total_price = Decimal("15000")
+
+    with pytest.raises(ValueError, match="invalid quotation"):
+        compare_quotations([supplier_a, supplier_b])

@@ -2,6 +2,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from app.pdf_processor import extract_text_from_pdf
 from app.ai_service import extract_quotation_data
+from app.quotation_validator import validate_quotation
 
 app = FastAPI(
     title="AI Procurement Automation",
@@ -15,9 +16,6 @@ def home():
     return {
         "message": "AI Procurement Automation API is running"
     }
-
-
-@app.post("/upload")
 
 @app.post("/upload")
 async def upload_quotation(file: UploadFile = File(...)):
@@ -41,9 +39,15 @@ async def upload_quotation(file: UploadFile = File(...)):
 
         quotation = extract_quotation_data(extracted_text)
 
+        validation_errors = validate_quotation(quotation)
+
         return {
             "filename": file.filename,
-            "quotation": quotation.model_dump()
+            "validation": {
+                "is_valid": len(validation_errors) == 0,
+                "errors": validation_errors
+            },
+            "quotation": quotation.model_dump(mode="json")
         }
 
     except HTTPException:
