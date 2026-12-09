@@ -1,5 +1,6 @@
 
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from app.pdf_processor import extract_text_from_pdf
 
 app = FastAPI(
     title="AI Procurement Automation",
@@ -17,9 +18,18 @@ def home():
 
 @app.post("/upload")
 async def upload_quotation(file: UploadFile = File(...)):
+    
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported"
+        )
+
+    file_bytes = await file.read()
+
+    extracted_text = extract_text_from_pdf(file_bytes)
 
     return {
         "filename": file.filename,
-        "content_type": file.content_type,
-        "message": "Quotation received successfully"
+        "extracted_text": extracted_text
     }
