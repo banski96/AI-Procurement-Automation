@@ -41,6 +41,10 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
                 "total_price": 0
             }}
         ],
+        "subtotal": null,
+        "delivery_charges": null,
+        "vat_amount": null,
+        "total_amount": null,
         "delivery_days": null,
         "payment_terms": null,
         "currency": null
