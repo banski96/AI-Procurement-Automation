@@ -1,6 +1,7 @@
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from app.pdf_processor import extract_text_from_pdf
+from app.ai_service import extract_quotation_data
 
 app = FastAPI(
     title="AI Procurement Automation",
@@ -17,8 +18,10 @@ def home():
 
 
 @app.post("/upload")
+
+@app.post("/upload")
 async def upload_quotation(file: UploadFile = File(...)):
-    
+
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
@@ -27,9 +30,27 @@ async def upload_quotation(file: UploadFile = File(...)):
 
     file_bytes = await file.read()
 
-    extracted_text = extract_text_from_pdf(file_bytes)
+    try:
+        extracted_text = extract_text_from_pdf(file_bytes)
 
-    return {
-        "filename": file.filename,
-        "extracted_text": extracted_text
-    }
+        if not extracted_text.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="No readable text found in PDF"
+            )
+
+        quotation = extract_quotation_data(extracted_text)
+
+        return {
+            "filename": file.filename,
+            "quotation": quotation.model_dump()
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to process quotation: {str(exc)}"
+        )
