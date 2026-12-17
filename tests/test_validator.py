@@ -44,36 +44,51 @@ def quotation():
         delivery_charges=Decimal("440"),
         vat_amount=Decimal("1300"),
         total_amount=Decimal("27300"),
-        delivery_days=5,
+        delivery_days="5 days",
         payment_terms="30 days PDC",
     )
 
 
-def test_valid_quotation(quotation):
-    errors = validate_quotation(quotation)
 
-    assert errors == []
+def test_valid_quotation(quotation):
+    result = validate_quotation(quotation)
+
+    assert result["status"] == "valid"
+    assert result["errors"] == []
+    assert result["warnings"] == []
 
 
 def test_incorrect_line_total(quotation):
     quotation.items[0].total_price = Decimal("15500")
 
-    errors = validate_quotation(quotation)
+    result = validate_quotation(quotation)
 
-    assert any("Line total mismatch" in error for error in errors)
+    assert result["status"] == "invalid"
+    assert any(
+        "Line total mismatch" in error
+        for error in result["errors"]
+    )
 
 
 def test_incorrect_subtotal(quotation):
     quotation.subtotal = Decimal("26000")
 
-    errors = validate_quotation(quotation)
+    result = validate_quotation(quotation)
 
-    assert any("Subtotal mismatch" in error for error in errors)
+    assert result["status"] == "invalid"
+    assert any(
+        "Subtotal mismatch" in error
+        for error in result["errors"]
+    )
 
 
 def test_incorrect_final_amount(quotation):
     quotation.total_amount = Decimal("28000")
 
-    errors = validate_quotation(quotation)
+    result = validate_quotation(quotation)
 
-    assert any("Final amount mismatch" in error for error in errors)
+    assert result["status"] == "invalid"
+    assert any(
+        "Final amount mismatch" in error
+        for error in result["errors"]
+    )

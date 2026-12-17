@@ -4,15 +4,15 @@ from pydantic import BaseModel, Field
 
 
 class QuotationItem(BaseModel):
-    product_name: str
-    quantity: int
-    unit_price: Decimal
-    total_price: Decimal
+    product_name: str = Field(min_length=1)
+    quantity: int = Field(gt=0)
+    unit_price: Decimal = Field(ge=0)
+    total_price: Decimal = Field(ge=0)
 
 
 class SupplierQuotation(BaseModel):
-    supplier_name: str
-    items: list[QuotationItem]
+    supplier_name: str = Field(min_length=1)
+    items: list[QuotationItem] = Field(min_length=1)
 
     # Quotation financial details
     subtotal: Decimal | None = Field(default=None, ge=0)
@@ -21,6 +21,6 @@ class SupplierQuotation(BaseModel):
     total_amount: Decimal | None = Field(default=None, ge=0)
 
     # Commercial terms
-    delivery_days: int | None = None
+    delivery_days: str | None = None
     payment_terms: str | None = None
     currency: str | None = None

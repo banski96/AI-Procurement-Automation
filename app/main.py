@@ -3,6 +3,7 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from app.pdf_processor import extract_text_from_pdf
 from app.ai_service import extract_quotation_data
 from app.quotation_validator import validate_quotation
+from app.comparison import compare_quotations
 
 app = FastAPI(
     title="AI Procurement Automation",
@@ -57,4 +58,69 @@ async def upload_quotation(file: UploadFile = File(...)):
         raise HTTPException(
             status_code=500,
             detail=f"Failed to process quotation: {str(exc)}"
+        )
+
+@app.post("/compare")
+async def compare_supplier_quotations(files: list[UploadFile] = File(...)):
+
+    if len(files) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="At least two PDF files are required for comparison."
+        )
+
+    quotations = []
+    quotation_results = []
+
+    for file in files:
+
+        if not file.filename.lower().endswith(".pdf"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"{file.filename}: Only PDF files are supported."
+            )
+
+        try:
+            file_bytes = await file.read()
+
+            extracted_text = extract_text_from_pdf(file_bytes)
+
+            if not extracted_text.strip():
+                raise ValueError("No readable text found in PDF.")
+
+            quotation = extract_quotation_data(extracted_text)
+
+            validation_result = validate_quotation(quotation)
+
+            if validation_result["status"] == "invalid":
+                raise ValueError(
+                    "; ".join(validation_result["errors"])
+                )
+
+            quotations.append(quotation)
+
+            quotation_results.append({
+                "filename": file.filename,
+                "quotation": quotation.model_dump(mode="json")
+            })
+
+        except Exception as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Failed to process {file.filename}: {str(exc)}"
+            )
+
+    try:
+        comparison = compare_quotations(quotations)
+
+        return {
+            "files_processed": len(quotation_results),
+            "quotations": quotation_results,
+            "comparison": comparison.to_dict(orient="records")
+        }
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Comparison failed: {str(exc)}"
         )

@@ -4,8 +4,9 @@ from decimal import Decimal
 from app.schemas import SupplierQuotation
 
 
-def validate_quotation(quotation: SupplierQuotation) -> list[str]:
+def validate_quotation(quotation: SupplierQuotation) -> dict:
     errors = []
+    warnings = []
 
     # Check individual item calculations
     for item in quotation.items:
@@ -30,22 +31,41 @@ def validate_quotation(quotation: SupplierQuotation) -> list[str]:
                 f"Subtotal mismatch: expected {calculated_subtotal}, "
                 f"received {quotation.subtotal}"
             )
+    else:
+        warnings.append("Subtotal is missing")
 
     # Check final quotation amount
     if quotation.total_amount is not None:
-        if quotation.subtotal is not None:
-            expected_total = quotation.subtotal
-
-            if quotation.delivery_charges is not None:
-                expected_total += quotation.delivery_charges
-
-            if quotation.vat_amount is not None:
-                expected_total += quotation.vat_amount
-
+        if (
+            quotation.subtotal is not None
+            and quotation.vat_amount is not None
+        ):
+            expected_total = (
+                quotation.subtotal
+                + (quotation.delivery_charges or Decimal("0"))
+                + quotation.vat_amount
+            )
             if expected_total != quotation.total_amount:
                 errors.append(
                     f"Final amount mismatch: expected {expected_total}, "
                     f"received {quotation.total_amount}"
                 )
+    else:
+        warnings.append("Total amount is missing")
 
-    return errors
+    if quotation.vat_amount is None:
+        warnings.append("VAT amount is missing")
+
+    # Determine validation status
+    if errors:
+        status = "invalid"
+    elif warnings:
+        status = "incomplete"
+    else:
+        status = "valid"
+
+    return {
+        "status": status,
+        "errors": errors,
+        "warnings": warnings
+    }

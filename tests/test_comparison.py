@@ -44,7 +44,7 @@ def supplier_quotations():
         delivery_charges=Decimal("440"),
         vat_amount=Decimal("1300"),
         total_amount=Decimal("27300"),
-        delivery_days=5,
+        delivery_days="5 days",
         payment_terms="30 days PDC or bank transfer",
     )
 
@@ -81,7 +81,7 @@ def supplier_quotations():
         delivery_charges=Decimal("300"),
         vat_amount=Decimal("1255"),
         total_amount=Decimal("26355"),
-        delivery_days=7,
+        delivery_days="7 days",
         payment_terms="50% advance, 50% upon delivery",
     )
 
@@ -148,3 +148,65 @@ def test_invalid_quotation_is_rejected(supplier_quotations):
 
     with pytest.raises(ValueError, match="invalid quotation"):
         compare_quotations([supplier_a, supplier_b])
+
+
+def test_incomplete_quotation_is_included(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Simulate missing VAT information.
+    supplier_b.vat_amount = None
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    assert len(result) == 2
+
+    incomplete = result[
+        result["supplier"] == supplier_b.supplier_name
+    ].iloc[0]
+
+    assert incomplete["validation_status"] == "incomplete"
+
+def test_cheapest_incomplete_supplier_requires_review(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Make supplier B incomplete.
+    supplier_b.vat_amount = None
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    cheapest = result.iloc[0]
+
+    assert cheapest["supplier"] == supplier_b.supplier_name
+    assert cheapest["is_lowest"] == True
+    assert cheapest["review_required"] == True
+    assert cheapest["eligible_for_recommendation"] == False
+    
+def test_incomplete_quotation_has_warnings(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    supplier_b.vat_amount = None
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    incomplete = result[
+        result["supplier"] == supplier_b.supplier_name
+    ].iloc[0]
+
+    assert "VAT amount is missing" in incomplete["warnings"]
+
+
+def test_duplicate_supplier_names(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Give both quotations the same supplier name.
+    supplier_b.supplier_name = supplier_a.supplier_name
+
+    supplier_b.vat_amount = None
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    assert len(result) == 2
+    assert list(result["validation_status"]) == [
+        "incomplete",
+        "valid"
+    ]
