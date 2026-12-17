@@ -36,16 +36,18 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
         "items": [
             {{
                 "product_name": "string",
+                "category": "product or service",
                 "quantity": 0,
                 "unit_price": 0,
                 "total_price": 0
             }}
         ],
         "subtotal": null,
+        "discount_amount": null,
         "delivery_charges": null,
         "vat_amount": null,
         "total_amount": null,
-        "delivery_days": null,
+        "delivery_days": "string or null",
         "payment_terms": null,
         "currency": null
     }}
@@ -56,6 +58,18 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
     - Extract all listed products.
     - Return numeric values for quantity and prices.
     - Do not include Markdown code fences.
+    - Extract delivery_days as a string.
+    - Preserve the complete delivery period as stated in the quotation.
+    - Include the duration, time unit, and any relevant conditions.
+    - Do not extract only the numeric portion of the delivery period.
+    - Do not convert or reinterpret the stated delivery period.
+    - Use null if no delivery period is provided.
+    - Classify each quotation line item as either product or service.
+    - Use product for physical goods and equipment.
+    - Use service for delivery, installation, assembly, maintenance,
+        and other non-physical services.
+    - Do not omit service line items.
+    - Preserve the original line item description.
 
     - Financial extraction rules:
     - Extract the subtotal exactly as stated in the quotation.
@@ -68,6 +82,16 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
     - Extract VAT separately from the subtotal.
     - Extract the final payable amount exactly as stated.
     - Never calculate missing financial values yourself.
+    - Extract the total monetary discount as a positive number.
+    - Use discount_amount for the monetary value of the discount.
+    - Do not include the minus sign when extracting a discount.
+    - If no discount is stated, use null.
+    - Do not confuse a discount with delivery charges or a product line item.
+    - Extract the discount exactly as stated.
+    - Never calculate a discount amount from a percentage yourself.
+    - Treat the subtotal as the amount before discount when a separate
+        discount is stated.
+    - Do not subtract the discount from the subtotal during extraction.
 
     Quotation document:
 

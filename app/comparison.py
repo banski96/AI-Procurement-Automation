@@ -68,6 +68,7 @@ def compare_quotations(
                 item.quantity,
             )
             for item in quotation.items
+            if item.category == "product"
         )
         baskets.append(basket)
 

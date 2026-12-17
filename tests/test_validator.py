@@ -20,24 +20,28 @@ def quotation():
                 quantity=12,
                 unit_price=Decimal("1250"),
                 total_price=Decimal("15000"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Dual-Arm Desk Mount",
                 quantity=12,
                 unit_price=Decimal("310"),
                 total_price=Decimal("3720"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Thunderbolt 4 Dock",
                 quantity=8,
                 unit_price=Decimal("790"),
                 total_price=Decimal("6320"),
+                category="product",
             ),
             QuotationItem(
                 product_name="USB-C Cable",
                 quantity=4,
                 unit_price=Decimal("130"),
                 total_price=Decimal("520"),
+                category="product",
             ),
         ],
         subtotal=Decimal("25560"),
@@ -84,6 +88,30 @@ def test_incorrect_subtotal(quotation):
 
 def test_incorrect_final_amount(quotation):
     quotation.total_amount = Decimal("28000")
+
+    result = validate_quotation(quotation)
+
+    assert result["status"] == "invalid"
+    assert any(
+        "Final amount mismatch" in error
+        for error in result["errors"]
+    )
+
+
+def test_valid_quotation_with_discount(quotation):
+    quotation.discount_amount = Decimal("1000")
+    quotation.total_amount = Decimal("26300")
+
+    result = validate_quotation(quotation)
+
+    assert result["status"] == "valid"
+    assert result["errors"] == []
+    assert result["warnings"] == []
+
+
+def test_incorrect_final_amount_with_discount(quotation):
+    quotation.discount_amount = Decimal("1000")
+    quotation.total_amount = Decimal("27300")
 
     result = validate_quotation(quotation)
 
