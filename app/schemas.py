@@ -24,3 +24,10 @@ class SupplierQuotation(BaseModel):
     delivery_days: str | None = None
     payment_terms: str | None = None
     currency: str | None = None
+
+class SupplierAnalysis(BaseModel):
+    recommended_supplier: str | None = None
+    reasoning: str
+    cost_savings: Decimal | None = None
+    trade_offs: list[str] = Field(default_factory=list)
+    considerations: list[str] = Field(default_factory=list)

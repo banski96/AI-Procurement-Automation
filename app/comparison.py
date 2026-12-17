@@ -115,3 +115,37 @@ def compare_quotations(
         .sort_values("total_amount")
         .reset_index(drop=True)
     )
+
+def prepare_analysis_data(comparison: pd.DataFrame) -> dict:
+    """Prepare supplier comparison data for AI analysis."""
+
+    records = comparison.to_dict(orient="records")
+
+    eligible_suppliers = [
+        supplier
+        for supplier in records
+        if supplier["eligible_for_recommendation"]
+    ]
+
+    if not eligible_suppliers:
+        return {
+            "suppliers": records,
+            "eligible_suppliers": [],
+            "potential_savings": None,
+        }
+
+    totals = [
+        supplier["total_amount"]
+        for supplier in eligible_suppliers
+    ]
+
+    potential_savings = max(totals) - min(totals)
+
+    return {
+        "suppliers": records,
+        "eligible_suppliers": [
+            supplier["supplier"]
+            for supplier in eligible_suppliers
+        ],
+        "potential_savings": potential_savings,
+    }
