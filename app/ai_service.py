@@ -2,7 +2,7 @@
 import json
 from google import genai
 from dotenv import load_dotenv
-from app.schemas import SupplierQuotation
+from app.schemas import SupplierQuotation, SupplierAnalysis
 from pydantic import ValidationError
 
 
@@ -99,3 +99,80 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
         ) from exc
 
     return quotation
+
+
+def analyze_suppliers(comparison_data: dict) -> SupplierAnalysis:
+    """Generate an AI-assisted analysis of supplier quotations."""
+
+    eligible_suppliers = comparison_data["eligible_suppliers"]
+
+    # Do not ask Gemini to recommend a supplier if none are eligible.
+    if not eligible_suppliers:
+        return SupplierAnalysis(
+            recommended_supplier=None,
+            reasoning=(
+                "No supplier is eligible for recommendation. "
+                "All quotations require further review."
+            ),
+            cost_savings=None,
+            considerations=[
+                "Review the incomplete supplier quotations before making a decision."
+            ],
+        )
+
+    prompt = f"""
+    You are an AI procurement analysis assistant.
+
+    Analyze the following supplier quotation comparison.
+
+    Supplier comparison data:
+    {json.dumps(comparison_data, default=str, indent=2)}
+
+    Your task:
+    - Recommend the best eligible supplier based only on the supplied data.
+    - Consider total price, delivery schedule, and payment terms.
+    - Explain why the supplier is recommended.
+    - Identify meaningful trade-offs between suppliers.
+    - Highlight missing information and warnings.
+    - Never recommend a supplier that is not in the eligible_suppliers list.
+    - Never invent product quality, supplier reputation, or other information.
+    - If only one supplier is eligible, explain that there is no
+        eligible alternative for comparison.
+
+    Return ONLY valid JSON using this structure:
+
+    {{
+        "recommended_supplier": "supplier name",
+        "reasoning": "explanation",
+        "trade_offs": [],
+        "considerations": []
+    }}
+
+    Do not include Markdown code fences.
+    """
+
+    response_text = ask_gemini(prompt)
+
+    try:
+        analysis_data = json.loads(response_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Gemini returned invalid analysis JSON.") from exc
+
+    # Calculate savings using Python, not Gemini.
+    analysis_data["cost_savings"] = comparison_data["potential_savings"]
+
+    try:
+        analysis = SupplierAnalysis(**analysis_data)
+    except ValidationError as exc:
+        raise ValueError(
+            "Gemini returned data that does not match the analysis schema: "
+            + json.dumps(exc.errors(), default=str)
+        ) from exc
+
+    # Verify that Gemini selected an eligible supplier.
+    if analysis.recommended_supplier not in eligible_suppliers:
+        raise ValueError(
+            "Gemini recommended a supplier that is not eligible."
+        )
+
+    return analysis

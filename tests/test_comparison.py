@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from app.schemas import QuotationItem, SupplierQuotation
-from app.comparison import compare_quotations
+from app.comparison import compare_quotations, prepare_analysis_data
 
 
 @pytest.fixture
@@ -210,3 +210,69 @@ def test_duplicate_supplier_names(supplier_quotations):
         "incomplete",
         "valid"
     ]
+
+
+def test_prepare_analysis_data(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    comparison = compare_quotations([supplier_a, supplier_b])
+    result = prepare_analysis_data(comparison)
+
+    assert len(result["suppliers"]) == 2
+
+    assert result["eligible_suppliers"] == [
+        supplier_b.supplier_name,
+        supplier_a.supplier_name,
+    ]
+
+    assert result["potential_savings"] == Decimal("945")
+
+
+def test_prepare_analysis_data_ignores_ineligible_suppliers(
+    supplier_quotations
+):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Make the cheapest supplier incomplete.
+    supplier_b.vat_amount = None
+
+    comparison = compare_quotations([supplier_a, supplier_b])
+    result = prepare_analysis_data(comparison)
+
+    assert result["eligible_suppliers"] == [
+        supplier_a.supplier_name
+    ]
+
+    assert result["potential_savings"] == Decimal("0")
+
+
+def test_prepare_analysis_data_without_eligible_suppliers(
+    supplier_quotations
+):
+    supplier_a, supplier_b = supplier_quotations
+
+    supplier_a.vat_amount = None
+    supplier_b.vat_amount = None
+
+    comparison = compare_quotations([supplier_a, supplier_b])
+    result = prepare_analysis_data(comparison)
+
+    assert result["eligible_suppliers"] == []
+    assert result["potential_savings"] is None
+
+
+
+def test_prepare_analysis_data_with_equal_prices(
+    supplier_quotations
+):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Adjust Supplier B's VAT so its final amount matches Supplier A.
+    supplier_b.vat_amount = Decimal("2200")
+    supplier_b.total_amount = supplier_a.total_amount
+
+    comparison = compare_quotations([supplier_a, supplier_b])
+    result = prepare_analysis_data(comparison)
+
+    assert result["potential_savings"] == Decimal("0")
+

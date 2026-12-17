@@ -1,9 +1,9 @@
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from app.pdf_processor import extract_text_from_pdf
-from app.ai_service import extract_quotation_data
+from app.ai_service import extract_quotation_data, analyze_suppliers
 from app.quotation_validator import validate_quotation
-from app.comparison import compare_quotations
+from app.comparison import compare_quotations, prepare_analysis_data
 
 app = FastAPI(
     title="AI Procurement Automation",
@@ -40,14 +40,11 @@ async def upload_quotation(file: UploadFile = File(...)):
 
         quotation = extract_quotation_data(extracted_text)
 
-        validation_errors = validate_quotation(quotation)
+        validation_result = validate_quotation(quotation)
 
         return {
             "filename": file.filename,
-            "validation": {
-                "is_valid": len(validation_errors) == 0,
-                "errors": validation_errors
-            },
+            "validation": validation_result,
             "quotation": quotation.model_dump(mode="json")
         }
 
@@ -113,14 +110,19 @@ async def compare_supplier_quotations(files: list[UploadFile] = File(...)):
     try:
         comparison = compare_quotations(quotations)
 
+        analysis_data = prepare_analysis_data(comparison)
+
+        analysis = analyze_suppliers(analysis_data)
+
         return {
             "files_processed": len(quotation_results),
             "quotations": quotation_results,
-            "comparison": comparison.to_dict(orient="records")
+            "comparison": comparison.to_dict(orient="records"),
+            "analysis": analysis.model_dump(mode="json")
         }
 
     except ValueError as exc:
         raise HTTPException(
             status_code=400,
-            detail=f"Comparison failed: {str(exc)}"
+            detail=f"Comparison or AI analysis failed: {str(exc)}"
         )
