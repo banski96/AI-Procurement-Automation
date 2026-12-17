@@ -3,3 +3,7 @@ venv/
 .env
 __pycache__/
 *.py[cod]
+
+# Application logs
+logs/
+*.log

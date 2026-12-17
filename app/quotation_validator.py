@@ -42,6 +42,7 @@ def validate_quotation(quotation: SupplierQuotation) -> dict:
         ):
             expected_total = (
                 quotation.subtotal
+                - (quotation.discount_amount or Decimal("0"))
                 + (quotation.delivery_charges or Decimal("0"))
                 + quotation.vat_amount
             )

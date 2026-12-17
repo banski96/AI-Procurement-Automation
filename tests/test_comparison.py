@@ -20,24 +20,28 @@ def supplier_quotations():
                 quantity=12,
                 unit_price=Decimal("1250"),
                 total_price=Decimal("15000"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Dual-Arm Articulated Desk Mount",
                 quantity=12,
                 unit_price=Decimal("310"),
                 total_price=Decimal("3720"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Thunderbolt 4 Workstation Dock",
                 quantity=8,
                 unit_price=Decimal("790"),
                 total_price=Decimal("6320"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Braided USB-C 100W Cable",
                 quantity=4,
                 unit_price=Decimal("130"),
                 total_price=Decimal("520"),
+                category="product",
             ),
         ],
         subtotal=Decimal("25560"),
@@ -57,24 +61,28 @@ def supplier_quotations():
                 quantity=12,
                 unit_price=Decimal("1200"),
                 total_price=Decimal("14400"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Dual-Arm Articulated Desk Mount",
                 quantity=12,
                 unit_price=Decimal("300"),
                 total_price=Decimal("3600"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Thunderbolt 4 Workstation Dock",
                 quantity=8,
                 unit_price=Decimal("800"),
                 total_price=Decimal("6400"),
+                category="product",
             ),
             QuotationItem(
                 product_name="Braided USB-C 100W Cable",
                 quantity=4,
                 unit_price=Decimal("100"),
                 total_price=Decimal("400"),
+                category="product",
             ),
         ],
         subtotal=Decimal("24800"),
@@ -276,3 +284,58 @@ def test_prepare_analysis_data_with_equal_prices(
 
     assert result["potential_savings"] == Decimal("0")
 
+def test_different_service_items_are_ignored(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    supplier_a.items.append(
+        QuotationItem(
+            product_name="Standard Freight Delivery",
+            category="service",
+            quantity=1,
+            unit_price=Decimal("450"),
+            total_price=Decimal("450"),
+        )
+    )
+
+    supplier_b.items.append(
+        QuotationItem(
+            product_name="Express Delivery and Installation",
+            category="service",
+            quantity=1,
+            unit_price=Decimal("1200"),
+            total_price=Decimal("1200"),
+        )
+    )
+
+    # Adjust financial figures to keep both quotations valid.
+    supplier_a.subtotal += Decimal("450")
+    supplier_a.total_amount += Decimal("450")
+
+    supplier_b.subtotal += Decimal("1200")
+    supplier_b.total_amount += Decimal("1200")
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    assert len(result) == 2
+
+def test_different_products_are_rejected(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    supplier_b.items[0].product_name = "27-Inch Gaming Monitor"
+
+    with pytest.raises(ValueError, match="different products or quantities"):
+        compare_quotations([supplier_a, supplier_b])
+
+def test_discounted_total_affects_supplier_ranking(supplier_quotations):
+    supplier_a, supplier_b = supplier_quotations
+
+    # Supplier A receives a discount of AED 2,000.
+    supplier_a.discount_amount = Decimal("2000")
+    supplier_a.total_amount = Decimal("25300")
+
+    result = compare_quotations([supplier_a, supplier_b])
+
+    # Supplier A should now be the cheapest.
+    assert result.iloc[0]["supplier"] == supplier_a.supplier_name
+    assert result.iloc[0]["total_amount"] == Decimal("25300")
+    assert result.iloc[0]["is_lowest"] == True
