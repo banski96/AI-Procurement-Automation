@@ -21,15 +21,19 @@ def compare_quotations(
     if len(quotations) < 2:
         raise ValueError("At least two quotations are required.")
 
-    # Validate every quotation before comparing.
-    for quotation in quotations:
-        validation_errors = validate_quotation(quotation)
+    # Validate every quotation.
+    validation_results = []
 
-        if validation_errors:
+    for quotation in quotations:
+        result = validate_quotation(quotation)
+
+        if result["status"] == "invalid":
             raise ValueError(
                 f"{quotation.supplier_name} has an invalid quotation: "
-                + "; ".join(validation_errors)
+                + "; ".join(result["errors"])
             )
+
+        validation_results.append(result)
 
     # Check that every quotation has a final amount and currency.
     for quotation in quotations:
@@ -50,7 +54,9 @@ def compare_quotations(
     }
 
     if len(currencies) != 1:
-        raise ValueError("Cannot compare quotations with different currencies.")
+        raise ValueError(
+            "Cannot compare quotations with different currencies."
+        )
 
     # Build a product-and-quantity signature for each quotation.
     baskets = []
@@ -80,7 +86,10 @@ def compare_quotations(
     # Prepare comparison rows.
     comparison_data = []
 
-    for quotation in quotations:
+    for quotation, validation in zip(
+        quotations,
+        validation_results
+    ):
         comparison_data.append({
             "supplier": quotation.supplier_name,
             "currency": quotation.currency.upper(),
@@ -90,10 +99,14 @@ def compare_quotations(
             "total_amount": quotation.total_amount,
             "delivery_days": quotation.delivery_days,
             "payment_terms": quotation.payment_terms,
+            "validation_status": validation["status"],
+            "warnings": validation["warnings"],
             "difference_from_lowest": (
                 quotation.total_amount - lowest_total
             ),
             "is_lowest": quotation.total_amount == lowest_total,
+            "eligible_for_recommendation": validation["status"] == "valid",
+            "review_required": validation["status"] == "incomplete",
         })
 
     # Organize the results into a Pandas DataFrame.

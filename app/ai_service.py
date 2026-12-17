@@ -57,11 +57,22 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
     - Return numeric values for quantity and prices.
     - Do not include Markdown code fences.
 
+    - Financial extraction rules:
+    - Extract the subtotal exactly as stated in the quotation.
+    - Extract delivery_charges only when a separate delivery
+        charge or delivery fee is explicitly stated.
+    - Do not classify a delivery-related line item as a
+        separate delivery charge.
+    - If delivery is included in the subtotal but no separate
+        delivery amount is stated, use null.
+    - Extract VAT separately from the subtotal.
+    - Extract the final payable amount exactly as stated.
+    - Never calculate missing financial values yourself.
+
     Quotation document:
 
     {pdf_text}
     """
-    print(pdf_text)
     response_text = ask_gemini(prompt)
 
     try:
@@ -72,8 +83,19 @@ def extract_quotation_data(pdf_text: str) -> SupplierQuotation:
     try:
         quotation = SupplierQuotation(**quotation_data)
     except ValidationError as exc:
+        validation_errors = [
+            {
+                "field": ".".join(str(part) for part in error["loc"]),
+                "message": error["msg"],
+                "type": error["type"],
+                "input": error.get("input")
+            }
+            for error in exc.errors()
+        ]
+
         raise ValueError(
-            "Gemini returned data that does not match the quotation schema."
+            "Gemini returned data that does not match the quotation schema: "
+            + json.dumps(validation_errors, default=str)
         ) from exc
 
     return quotation
